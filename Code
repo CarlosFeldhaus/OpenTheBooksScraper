@@ -1,0 +1,56 @@
+import cloudscraper
+from bs4 import BeautifulSoup
+import pandas as pd
+import time
+
+# Criar scraper que passa pelo Cloudflare
+scraper = cloudscraper.create_scraper()
+
+# URL base
+base_url = "https://www.openthebooks.com/maryland-state-employees/"
+
+# Lista para guardar todos os funcionários
+employees = []
+
+# Paginação
+page = 1
+while True:
+    url = f"{base_url}?pg={page}"
+    print(f"Buscando página {page} ...")
+    
+    response = scraper.get(url)
+    
+    if response.status_code != 200:
+        print("Erro ou fim das páginas:", response.status_code)
+        break
+
+    soup = BeautifulSoup(response.text, "html.parser")
+
+    # Tabela
+    table = soup.find("table")
+    if not table:
+        print("Tabela não encontrada, parando...")
+        break
+
+    # Pegar os cabeçalhos
+    headers = [th.text.strip() for th in table.find_all("th")]
+
+    # Pegar todas as linhas da tabela
+    for row in table.find_all("tr")[1:]:
+        cols = [td.text.strip() for td in row.find_all("td")]
+        if cols:
+            employees.append(cols)
+
+    # Checar se existe próxima página
+    next_link = soup.find("link", {"rel": "next"})
+    if not next_link:
+        print("Última página atingida.")
+        break
+
+    page += 1
+    time.sleep(1)  # delay para não sobrecarregar o site
+
+# Salvar em CSV
+df = pd.DataFrame(employees, columns=headers)
+df.to_csv("maryland_state_employees.csv", index=False)
+print("Dados salvos em 'maryland_state_employees.csv'") 
